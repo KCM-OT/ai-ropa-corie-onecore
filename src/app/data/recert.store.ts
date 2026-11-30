@@ -5,9 +5,9 @@ import type { RecertDecision } from './recert-decision';
 // Recertification outcomes from the owner check-in. Prototype-only: kept in
 // this browser's localStorage. A submission waits for a privacy analyst
 // (status pending_review); nothing reaches the record until they approve it
-// in the Data Mapping prototype's Recertification review. When they ask for
-// changes, their decision comes back here (recert-decision.ts) and marks the
-// submission changes_requested. A pause records an ownership hand-off
+// in the Data Mapping prototype's Recertification review. Their decision comes
+// back here (recert-decision.ts) and marks the submission changes_requested or
+// approved. A pause records an ownership hand-off
 // (SKILL.md step 6): nothing is submitted.
 
 const KEY = 'ai-ropa-onecore-recert-v1';
@@ -27,7 +27,7 @@ export interface RecertPause {
 interface State {
   submissions: StoredSubmission[];
   pauses: RecertPause[];
-  /** Analysts' requests for changes, newest first. */
+  /** Analysts' decisions (requests for changes and approvals), newest first. */
   decisions: RecertDecision[];
 }
 
@@ -65,13 +65,29 @@ export class RecertStore {
    * one for the record, unless a newer check-in has been sent since.
    */
   changesRequested(recordId: string): RecertDecision | undefined {
+    const d = this.#latestDecision(recordId);
+    return d?.status === 'changes_requested' ? d : undefined;
+  }
+
+  /** The analyst's approval of the owner's latest check-in, unless a newer check-in has been sent since. */
+  approved(recordId: string): RecertDecision | undefined {
+    const d = this.#latestDecision(recordId);
+    return d?.status === 'approved' ? d : undefined;
+  }
+
+  /** The submission a decision answers, when this browser sent it. */
+  submissionFor(d: RecertDecision): StoredSubmission | undefined {
+    return this.submissions().find((s) => s.submission.id === d.submissionId);
+  }
+
+  #latestDecision(recordId: string): RecertDecision | undefined {
     const d = this.#state().decisions.find((x) => x.recordId === recordId);
     if (!d) return undefined;
     const latest = this.submissions().find((s) => s.submission.recordId === recordId);
     return !latest || latest.submission.id === d.submissionId ? d : undefined;
   }
 
-  /** Keep an analyst's request for changes and mark the submission it answers. A repeat is ignored. */
+  /** Keep an analyst's decision and mark the submission it answers. A repeat is ignored. */
   addDecision(d: RecertDecision): void {
     const s = this.#state();
     if (s.decisions.some((x) => x.id === d.id)) return;

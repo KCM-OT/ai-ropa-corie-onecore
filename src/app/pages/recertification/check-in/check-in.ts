@@ -38,6 +38,7 @@ import {
   CONFIRMED_PHRASE,
   exampleAnswer,
   FIELD_LABELS,
+  inventoryId,
   listText,
   newOwnerIn,
   nextReviewIfApproved,
@@ -272,7 +273,12 @@ export class RecertCheckIn {
   protected readonly existing = computed(() => {
     const r = this.record();
     return r
-      ? { open: this.#store.openSubmission(r.id), pause: this.#store.pause(r.id), changes: this.#store.changesRequested(r.id) }
+      ? {
+          open: this.#store.openSubmission(r.id),
+          pause: this.#store.pause(r.id),
+          changes: this.#store.changesRequested(r.id),
+          approved: this.#store.approved(r.id),
+        }
       : {};
   });
 
@@ -537,9 +543,12 @@ export class RecertCheckIn {
     this.submitError.set([]);
     this.editing.set(null);
     this.#decidedBefore.clear();
+    this.#carrying = false;
     if (!found) return;
-    const { open, pause } = this.existing();
-    this.mode.set(open || pause ? 'closed' : 'confirm');
+    const { open, pause, approved } = this.existing();
+    // A request for changes brings back the owner's earlier changes as cards, before the seven questions.
+    this.#carrying = !open && !pause && !approved && this.#earlierChanges().length > 0;
+    this.mode.set(open || pause || approved ? 'closed' : this.#carrying ? 'cards' : 'confirm');
     this.#reply({ type: 'open' });
   }
 
@@ -590,7 +599,7 @@ export class RecertCheckIn {
     const r = this.record()!;
     const topic = this.currentTopic();
 
-    if (action.type === 'open') return this.#openingOrClosing();
+    if (action.type === 'open') return this.#openingOrClosing(turnId);
     if (action.type === 'cards-done') return this.#afterCards();
 
     const text = action.text;
@@ -676,7 +685,7 @@ export class RecertCheckIn {
     }
   }
 
-  #openingOrClosing(): Reply {
+  #openingOrClosing(turnId: number): Reply {
     const r = this.record()!;
     const sub = this.submitted();
     if (sub) {
@@ -688,7 +697,20 @@ export class RecertCheckIn {
           `Once they do, your next check-in is set for ${this.date(nextReviewIfApproved(r))}.`,
       };
     }
-    const { open, pause } = this.existing();
+    const { open, pause, approved } = this.existing();
+    if (approved) {
+      const note = approved.question ? `\n\nTheir note: “${approved.question}”` : '';
+      const sent = this.#store.submissionFor(approved)?.submission;
+      const outcome =
+        sent && !sent.fieldChanges.length && !sent.relationshipChanges.length
+          ? 'The record is recertified as it is'
+          : 'The record now includes your changes';
+      return {
+        text:
+          `${approved.decidedBy}, the privacy analyst, approved your check-in for "${r.name}" on ${this.date(approved.decidedAt)}. ` +
+          `${outcome}, and your next check-in is due ${this.date(r.nextReviewAt)}.${note}`,
+      };
+    }
     if (open) {
       const s = open.submission;
       const changes = s.fieldChanges.length + s.relationshipChanges.length;
@@ -716,10 +738,24 @@ export class RecertCheckIn {
           : ". It isn't due yet, but you can check in early";
     const changes = this.existing().changes;
     if (changes) {
+      const lead =
+        `Hi ${first}. ${changes.decidedBy}, the privacy analyst, looked at your check-in for "${r.name}" on ${this.date(changes.decidedAt)} and asked for changes:\n\n` +
+        `“${changes.question}”\n\n`;
+      if (this.#carrying) {
+        const earlier = this.#earlierChanges();
+        return {
+          text:
+            lead +
+            (earlier.length === 1
+              ? "Here's the change you sent last time. Keep, edit or skip it"
+              : `Here are the ${earlier.length} changes you sent last time. Keep, edit or skip each one`) +
+            " with the analyst's question in mind, then we'll go through the seven questions again. Nothing has changed in the official record yet.",
+          after: this.#addProposals(turnId, earlier),
+        };
+      }
       return {
         text:
-          `Hi ${first}. ${changes.decidedBy}, the privacy analyst, looked at your check-in for "${r.name}" on ${this.date(changes.decidedAt)} and asked for changes:\n\n` +
-          `“${changes.question}”\n\n` +
+          lead +
           "Let's go through the seven questions again with that in mind. Nothing has changed in the official record yet.\n\n" +
           topicQuestion('ownership', r),
       };
@@ -754,6 +790,30 @@ export class RecertCheckIn {
     };
   }
 
+  /**
+   * The changes the owner sent in the check-in the analyst returned: from the
+   * analyst's reply, else from this browser's copy of that check-in. Field
+   * changes start from the record as it is now, and ones it already has are left out.
+   */
+  #earlierChanges(): Omit<Proposal, 'id' | 'status'>[] {
+    const r = this.record();
+    const d = r && this.#store.changesRequested(r.id);
+    if (!r || !d) return [];
+    const sent = d.proposedChanges ?? this.#store.submissionFor(d)?.submission;
+    if (!sent) return [];
+    const reason = 'You proposed this in your last check-in.';
+    const fields = sent.fieldChanges
+      .map((f) => ({ ...f, label: FIELD_LABELS[f.key] ?? f.label, before: fieldValue(r, f.key) }))
+      .filter((f) => f.after.trim().toLowerCase() !== f.before.trim().toLowerCase())
+      .map((field) => ({ kind: 'field' as const, field, reason }));
+    const rels = sent.relationshipChanges.map((rel) => {
+      const onRecord = r.relationships.find((x) => x.type === rel.type && x.name.toLowerCase() === rel.name.toLowerCase());
+      const inventory = rel.action === 'removed' ? (onRecord?.inventoryId ?? null) : inventoryId(rel.type, rel.name);
+      return { kind: 'relationship' as const, relationship: { ...rel, inventoryId: inventory }, reason };
+    });
+    return [...fields, ...rels];
+  }
+
   /** Adds the cards now (so the panel shows them as proposed); they render under the turn once it's streamed. */
   #addProposals(turnId: number, drafts: Omit<Proposal, 'id' | 'status'>[]): () => void {
     const ids: number[] = [];
@@ -770,6 +830,16 @@ export class RecertCheckIn {
     const key = this.currentTopic().key;
     const thisTopic = this.proposals().filter((p) => p.status !== 'pending' && !this.#decidedBefore.has(p.id));
     for (const p of thisTopic) this.#decidedBefore.add(p.id);
+    if (this.#carrying) {
+      // The earlier changes are settled; now the seven questions, from the first.
+      this.#carrying = false;
+      const kept = thisTopic.filter((p) => p.status === 'applied').length;
+      this.mode.set('confirm');
+      const lead = kept
+        ? `Thanks, I've kept ${kept === 1 ? 'that change' : `those ${kept} changes`}.`
+        : "Okay, I've dropped those changes.";
+      return { text: `${lead} Now the seven questions.\n\n${topicQuestion('ownership', this.record()!)}` };
+    }
     const appliedNow = thisTopic.filter((p) => p.status === 'applied').length;
     const lead = appliedNow
       ? `Thanks, I've noted ${appliedNow === 1 ? 'that change' : `those ${appliedNow} changes`}.`
@@ -778,6 +848,8 @@ export class RecertCheckIn {
   }
 
   readonly #decidedBefore = new Set<number>();
+  /** Going through the earlier changes the analyst sent back, before the seven questions. */
+  #carrying = false;
 
   /** Records the topic's outcome and asks the next topic's question, or wraps up. */
   #next(lead: string, outcome: Outcome, key: TopicKey = this.currentTopic().key): Reply {

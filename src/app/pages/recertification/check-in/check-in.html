@@ -211,7 +211,11 @@
               <oc-badge size="sm" color="info">With the analyst</oc-badge>
             }
             @case ('closed') {
-              <oc-badge size="sm" [color]="existing().open ? 'info' : 'purple'">{{ existing().open ? 'With the analyst' : 'Paused' }}</oc-badge>
+              @if (existing().approved) {
+                <oc-badge size="sm" color="success">Approved</oc-badge>
+              } @else {
+                <oc-badge size="sm" [color]="existing().open ? 'info' : 'purple'">{{ existing().open ? 'With the analyst' : 'Paused' }}</oc-badge>
+              }
             }
             @case ('paused') {
               <oc-badge size="sm" color="purple">Paused</oc-badge>

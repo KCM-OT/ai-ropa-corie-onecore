@@ -1,9 +1,15 @@
+import { FIELD_KEYS, type FieldChange, type FieldKey, type RelationshipChange, type RelType } from './recert-check';
+
 // Receives the privacy analyst's decision on a check-in from the Data Mapping
 // prototype (KCM-OT/ai-ropa-datamapping). Its Recertification review → Request
-// changes opens /recertification/<id> here with the decision as JSON in the
-// URL fragment (#recert-decision=…, base64url), usually alongside the record's
-// current details (#recert-record=…, recert-handoff.ts). The check-in then
-// opens with the analyst's question and a fresh run-through.
+// changes or Approve opens /recertification/<id> here with the decision as JSON
+// in the URL fragment (#recert-decision=…, base64url), usually alongside the
+// record's current details (#recert-record=…, recert-handoff.ts; after an
+// approval they include the approved changes and the new review dates).
+// Changes requested: the check-in opens with the analyst's question and the
+// changes the owner proposed last time (proposedChanges), to keep, edit or
+// skip before the seven questions. Approved: the submission is marked approved
+// and the check-in says so.
 //
 // It comes from another site, so every value is checked and capped. The
 // sender is ai-ropa-datamapping/lib/authoring/recert-decision.ts. Change both
@@ -21,8 +27,11 @@ export interface RecertDecision {
   submissionId: string;
   /** The skill's record ID, `pa-<id>`. */
   recordId: string;
-  status: 'changes_requested';
+  status: 'changes_requested' | 'approved';
+  /** The analyst's question (changes requested) or note (approved; may be empty). */
   question: string;
+  /** Changes requested: what the owner proposed in the check-in it answers. */
+  proposedChanges?: { fieldChanges: FieldChange[]; relationshipChanges: RelationshipChange[] };
   decidedBy: string;
   decidedAt: string;
   receivedAt: string;
@@ -62,20 +71,48 @@ export function readRecertDecision(hash: string, routeId: string): RecertDecisio
   const id = str(d['id'], 80);
   const submissionId = str(d['submissionId'], 80);
   const recordId = str(d['recordId'], 40);
-  const question = str(d['question'], 2000);
-  if (d['status'] !== 'changes_requested' || !id || !submissionId || !question) {
+  const question = str(d['question'], 2000) ?? '';
+  const status = d['status'];
+  if ((status !== 'changes_requested' && status !== 'approved') || !id || !submissionId) {
     throw new Error("The privacy analyst's reply is incomplete.");
   }
+  if (status === 'changes_requested' && !question) throw new Error("The privacy analyst's reply is incomplete.");
   if (recordId !== `pa-${routeId}`) throw new Error("The privacy analyst's reply doesn't match this record.");
   const decidedAt = str(d['decidedAt'], 40);
   return {
     id,
     submissionId,
     recordId,
-    status: 'changes_requested',
+    status,
     question,
+    ...(status === 'changes_requested' && { proposedChanges: readProposed(d['proposedChanges']) }),
     decidedBy: str(d['decidedBy'], 120) ?? 'The privacy analyst',
     decidedAt: decidedAt && !Number.isNaN(Date.parse(decidedAt)) ? decidedAt : new Date().toISOString(),
     receivedAt: new Date().toISOString(),
   };
+}
+
+const REL_TYPES: RelType[] = ['vendor', 'asset', 'personalData'];
+const MAX_CHANGES = 40;
+
+/** The owner's earlier changes, checked and capped; anything malformed is dropped. */
+function readProposed(v: unknown): RecertDecision['proposedChanges'] {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const list = (x: unknown) => (Array.isArray(x) ? x.slice(0, MAX_CHANGES) : []);
+  const fieldChanges = list(o['fieldChanges']).flatMap((x): FieldChange[] => {
+    const f = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+    const key = f['key'] as FieldKey;
+    const after = str(f['after'], 2000);
+    if (!FIELD_KEYS.includes(key) || !after) return [];
+    return [{ key, label: str(f['label'], 120) ?? key, before: str(f['before'], 2000) ?? '', after }];
+  });
+  const relationshipChanges = list(o['relationshipChanges']).flatMap((x): RelationshipChange[] => {
+    const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+    const type = r['type'] as RelType;
+    const name = str(r['name'], 200);
+    const action = r['action'];
+    if (!REL_TYPES.includes(type) || !name || (action !== 'added' && action !== 'removed')) return [];
+    return [{ action, type, name, inventoryId: null }];
+  });
+  return { fieldChanges, relationshipChanges };
 }

@@ -61,10 +61,15 @@ Ported from the React/Vitreus prototype in `../ai-ropa-datamapping` (same data a
   `/recertification/<id>` here with the analyst's question (`#recert-decision=…`,
   `format: "onetrust.recert-decision"`, version 1, `data/recert-decision.ts`; checked against the
   route) and the record's current details. `RecertStore.addDecision` marks the submission
-  `changes_requested`; until the owner sends a newer check-in, the check-in opens with the question
-  and a fresh run-through, and it shows "Changes requested" in the panel and on the Recertification
-  list. The sender is `lib/authoring/recert-decision.ts` in that repo. Approvals don't come back
-  yet, so an approved check-in still shows "With the analyst" here. "Open in Data Mapping" in the footer sends it again (blocked popup, closed tab). The
+  `changes_requested`; until the owner sends a newer check-in, the check-in opens with the question,
+  then the changes the owner proposed last time (the decision's `proposedChanges`, else this
+  browser's copy of that submission) as cards to keep, edit or skip, then the seven questions; it
+  shows "Changes requested" in the panel and on the Recertification list. **Approved:** Data
+  Mapping's Approve sends the same package with `status: "approved"` and the record as it stands
+  after approval; the submission is marked approved, the check-in opens closed with the approval
+  and the next review date, and the list shows "Approved" (it uses records received from Data
+  Mapping, so the review dates move). Undoing a decision there isn't sent here. The sender is
+  `lib/authoring/recert-decision.ts` in that repo. "Open in Data Mapping" in the footer sends it again (blocked popup, closed tab). The
   receiver is `lib/authoring/recert-result.ts` in KCM-OT/ai-ropa-datamapping; change both together.
   **From Data Mapping:** the Vitreus prototype's Inventory Maintenance → Recertify → "Continue to
   AI assisted re-certification" opens `/recertification/<id>` here with the record as JSON in the

@@ -9,6 +9,7 @@ import { OcSelect, OcSelectOption } from '@onetrust/onecore/select';
 import { dateFormat, initials } from '../../data/org';
 import type { ReviewState } from '../../data/recert-check';
 import { RecertStore } from '../../data/recert.store';
+import { receivedRecord } from '../../data/recert-handoff';
 import { RECERT_ACTIVITIES, recertRecord, recordReviewState, REVIEW_STATE_LABELS } from '../../data/recertification';
 import { PageHeader } from '../../shell/page-header';
 
@@ -47,12 +48,14 @@ export class Recertification {
 
   readonly #rows = computed(() =>
     RECERT_ACTIVITIES.map((a) => {
-      const rec = recertRecord(a);
+      // Details sent from Data Mapping win over this app's copy: after an approval they carry the new review dates.
+      const rec = receivedRecord(String(a.id))?.record ?? recertRecord(a);
       const { state, days } = recordReviewState(rec);
       const open = this.#store.openSubmission(rec.id);
       const pause = this.#store.pause(rec.id);
       const changes = this.#store.changesRequested(rec.id);
-      return { a, rec, state, days, open, pause, changes };
+      const approved = this.#store.approved(rec.id);
+      return { a, rec, state, days, open, pause, changes, approved };
     }).sort((x, y) => (x.days ?? Infinity) - (y.days ?? Infinity)),
   );
 
