@@ -500,3 +500,27 @@ h3 {
   flex-direction: column;
   gap: var(--oc-spacing-2);
 }
+
+// The owner's attestation in the send dialog, when Data Mapping requires certification.
+.attestation {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+
+  blockquote {
+    margin: 0;
+    padding: 0.75rem;
+    border-radius: 4px;
+    background: var(--oc-secondary);
+    font-size: 0.875rem;
+    font-style: italic;
+    line-height: 1.4;
+  }
+}
+
+.attestation-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}

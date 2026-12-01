@@ -128,7 +128,7 @@
             <ng-template #confirmSend let-close="close">
               <oc-dialog>
                 <oc-dialog-header>
-                  <h2 ocDialogTitle>Send to privacy analyst?</h2>
+                  <h2 ocDialogTitle>{{ requireCertification() ? 'Certify and send to privacy analyst?' : 'Send to privacy analyst?' }}</h2>
                   <p ocDialogDescription>
                     We'll take you to Recertification review in Data Mapping in a new tab. This page stays open here.
                   </p>
@@ -143,10 +143,27 @@
                     The privacy analyst approves it or asks for changes. The record isn't updated until they approve.
                   </li>
                 </ol>
+                <!-- Data Mapping's posture rules ("Require business certification"): the owner signs before sending. -->
+                @if (requireCertification()) {
+                  <div class="attestation">
+                    <blockquote>{{ attestation }}</blockquote>
+                    <oc-form-field>
+                      <div class="attestation-check">
+                        <button oc-checkbox id="attest" [(checked)]="attested"></button>
+                        <label oc-label for="attest">I agree to this attestation and submit it as the business process owner.</label>
+                      </div>
+                    </oc-form-field>
+                  </div>
+                }
                 <oc-dialog-footer>
                   <button oc-button variant="secondary" (click)="close()">Cancel</button>
-                  <button oc-button variant="primary" (click)="sendToAnalyst(); close()">
-                    Send and open Data Mapping
+                  <button
+                    oc-button
+                    variant="primary"
+                    [disabled]="requireCertification() && !attested()"
+                    (click)="sendToAnalyst(); close()"
+                  >
+                    {{ requireCertification() ? 'Certify, send and open Data Mapping' : 'Send and open Data Mapping' }}
                   </button>
                 </oc-dialog-footer>
               </oc-dialog>

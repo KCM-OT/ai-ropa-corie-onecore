@@ -18,6 +18,26 @@ const PRODUCTION_TARGET = 'https://ai-ropa-datamapping-sigma.vercel.app/recertif
 // When this app runs locally, send to the Data Mapping app's local dev server.
 const LOCAL_TARGET = 'http://localhost:3000/recertification-review';
 
+/**
+ * The owner's certification. Data Mapping's posture rules decide whether it's
+ * required (recert-handoff.ts, requireCertification); Recertification review
+ * shows it to the analyst. Same words as Data Mapping's standard Recertify
+ * modal (attestationStatement in lib/authoring/posture.ts there).
+ */
+export interface Attestation {
+  required: boolean;
+  attested: boolean;
+  attestedAt?: string;
+  statement?: string;
+}
+
+export function attestationStatement(asOf: string): string {
+  return `I confirm I have reviewed this processing activity record and, to the best of my knowledge, it accurately reflects the processing as currently carried out. I certify this record as accurate for Article 30 GDPR as of ${asOf}.`;
+}
+
+/** A submission with the owner's certification, as sent to Data Mapping. */
+export type AttestedSubmission = ChangeSubmission & { attestation?: Attestation };
+
 export interface RecertResult {
   format: typeof RECERT_RESULT_FORMAT;
   version: typeof RECERT_RESULT_VERSION;
@@ -25,7 +45,7 @@ export interface RecertResult {
   id: string;
   createdAt: string;
   source: { app: string; url: string };
-  submission: ChangeSubmission;
+  submission: AttestedSubmission;
   /** recert_check.py's findings, for the analyst. */
   check: {
     reviewStateBefore: RecertCheckReport['review_state_before'];
@@ -41,7 +61,7 @@ export interface RecertResult {
   };
 }
 
-export function buildRecertResult(submission: ChangeSubmission, check: RecertCheckReport): RecertResult {
+export function buildRecertResult(submission: AttestedSubmission, check: RecertCheckReport): RecertResult {
   return {
     format: RECERT_RESULT_FORMAT,
     version: RECERT_RESULT_VERSION,
@@ -82,7 +102,7 @@ export function recertResultUrl(result: RecertResult): string {
 }
 
 /** Open it in a new tab. Call synchronously from a click so popup blockers allow it. */
-export function openRecertResult(submission: ChangeSubmission, check: RecertCheckReport): void {
+export function openRecertResult(submission: AttestedSubmission, check: RecertCheckReport): void {
   const tab = window.open(recertResultUrl(buildRecertResult(submission, check)), '_blank');
   if (tab) tab.opener = null;
 }

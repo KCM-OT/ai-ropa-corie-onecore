@@ -79,7 +79,12 @@ Ported from the React/Vitreus prototype in `../ai-ropa-datamapping` (same data a
   in localStorage by ID and clears the fragment. The check-in then uses those details instead of this
   app's copy, and the record panel says where they came from; a bad package shows a message and
   falls back to this app's copy. The sender is `lib/authoring/recert-handoff.ts` in
-  KCM-OT/ai-ropa-datamapping; change both together.
+  KCM-OT/ai-ropa-datamapping; change both together. The package also carries Data Mapping's
+  `posture.requireCertification` (Setup → Posture Rules there; missing means true). When it's true,
+  the "Send to privacy analyst" dialog shows the attestation (`attestationStatement` in
+  `data/recert-result.ts`, the same words as Data Mapping's) and its send button waits for the
+  checkbox; the submission then goes back with `attestation` (`required`, `attested`, `attestedAt`,
+  `statement`), which Recertification review shows as "Certification".
 - `/pending-inventory`: pending records plus AI drafts (from `DraftsStore`, kept in localStorage).
 - `/ai-assisted-ropa`: AI Assisted RoPA Creation, the home page (`/` redirects here). Reached from
   the sidebar's New chat and Chats, and from the Add processing activity menu. It opens on a

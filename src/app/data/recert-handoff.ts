@@ -27,6 +27,12 @@ export interface ReceivedRecord {
   record: RecertRecord;
   receivedAt: string;
   sourceApp: string;
+  /**
+   * Data Mapping's posture rules (Setup → Posture Rules, "Require business
+   * certification"): the owner signs an attestation before sending. Missing
+   * means true, the skill's default.
+   */
+  requireCertification?: boolean;
 }
 
 function str(v: unknown, max: number): string | undefined {
@@ -123,7 +129,13 @@ export function readRecertHandoff(hash: string, routeId: string): ReceivedRecord
     nextReviewAt: isoDate(r['nextReviewAt']),
   };
   const source = (h['source'] && typeof h['source'] === 'object' ? h['source'] : {}) as Record<string, unknown>;
-  return { record, receivedAt: new Date().toISOString(), sourceApp: str(source['app'], 120) ?? 'Data Mapping' };
+  const posture = (h['posture'] && typeof h['posture'] === 'object' ? h['posture'] : {}) as Record<string, unknown>;
+  return {
+    record,
+    receivedAt: new Date().toISOString(),
+    sourceApp: str(source['app'], 120) ?? 'Data Mapping',
+    requireCertification: posture['requireCertification'] !== false,
+  };
 }
 
 // ---- Kept by ID ----

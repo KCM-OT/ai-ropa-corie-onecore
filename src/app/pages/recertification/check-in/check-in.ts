@@ -26,6 +26,8 @@ import {
   OcDialogTitle,
   OcDialogTrigger,
 } from '@onetrust/onecore/dialog';
+import { OcCheckbox } from '@onetrust/onecore/checkbox';
+import { OcFormField, OcLabel } from '@onetrust/onecore/form-field';
 import { OcIcon } from '@onetrust/onecore/icon';
 import { OcIconButton } from '@onetrust/onecore/icon-button';
 import { OcProgress } from '@onetrust/onecore/progress';
@@ -66,7 +68,7 @@ import {
   type ReceivedRecord,
 } from '../../../data/recert-handoff';
 import { PageHeader } from '../../../shell/page-header';
-import { openRecertResult } from '../../../data/recert-result';
+import { attestationStatement, openRecertResult, type AttestedSubmission } from '../../../data/recert-result';
 import { readRecertDecision, RECERT_DECISION_PARAM } from '../../../data/recert-decision';
 
 // Owner check-in for one record (/recertification/:id): the
@@ -178,6 +180,9 @@ function cadenceLabel(days: number | null | undefined): string {
   selector: 'app-recert-check-in',
   imports: [
     FormsModule,
+    OcCheckbox,
+    OcFormField,
+    OcLabel,
     RouterLink,
     OcAssistantActions,
     OcAssistantComposer,
@@ -260,6 +265,13 @@ export class RecertCheckIn {
   protected readonly ownerNote = signal('');
   protected readonly submitted = signal<ChangeSubmission | null>(null);
   protected readonly submitError = signal<string[]>([]);
+  /** Data Mapping's posture rules: sign the attestation before sending (true unless Data Mapping says otherwise). */
+  protected readonly requireCertification = computed(() => this.received()?.requireCertification ?? true);
+  protected readonly attested = signal(false);
+  // Signed today, as Data Mapping's Teams check-in does, so the statement matches the signed date the analyst sees.
+  protected readonly attestation = attestationStatement(
+    new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+  );
   /** Card being edited, and its draft value. */
   protected readonly editing = signal<number | null>(null);
   protected readonly editValue = signal('');
@@ -497,7 +509,15 @@ export class RecertCheckIn {
   protected sendToAnalyst(): void {
     const r = this.record();
     if (!r || this.mode() !== 'ready' || this.busy()) return;
-    const submission = buildSubmission(r, this.applied(), this.ownerNote(), new Date().toISOString());
+    const certify = this.requireCertification();
+    if (certify && !this.attested()) return;
+    const now = new Date().toISOString();
+    const submission: AttestedSubmission = {
+      ...buildSubmission(r, this.applied(), this.ownerNote(), now),
+      attestation: certify
+        ? { required: true, attested: true, attestedAt: now, statement: this.attestation }
+        : { required: false, attested: false },
+    };
     const { _patched, ...check } = runRecertChecks(submission, r, RECERT_INVENTORY, TODAY);
     if (check.errors.length) {
       this.submitError.set(check.errors);
@@ -541,6 +561,7 @@ export class RecertCheckIn {
     this.ownerNote.set('');
     this.submitted.set(null);
     this.submitError.set([]);
+    this.attested.set(false);
     this.editing.set(null);
     this.#decidedBefore.clear();
     this.#carrying = false;
