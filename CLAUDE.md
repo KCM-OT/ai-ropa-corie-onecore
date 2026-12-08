@@ -134,6 +134,14 @@ Ported from the React/Vitreus prototype in `../ai-ropa-datamapping` (same data a
   record. Locally it targets http://localhost:3000. The receiver is `lib/authoring/ropa-handoff.ts`
   in that repo; change both together. The JSON can also be downloaded.
 
+**Prototype reset:** Data Mapping's Sidebar → Prototype → Clear Data opens this app in a small
+window at `/#prototype-reset=1`. `data/prototype-reset.ts`, run from `main.ts` before the app
+starts, removes every localStorage key starting `ai-ropa-onecore-` (drafts, authoring history,
+check-ins, records received from Data Mapping), keeps `ropa-onecore.preferences`, shows a short
+"cleared" message instead of the app and closes the window. A new store must keep the
+`ai-ropa-onecore-` prefix to be cleared. The sender is `lib/authoring/prototype-reset.ts` in
+KCM-OT/ai-ropa-datamapping; change both together.
+
 Sidebar (`shell/app-shell.*`, Figma "Left Nav" node 2241:5514): logo with Search (no action) and
 Collapse (to a 60px icon rail), New chat, Inbox and Projects (both placeholders) and Recertification (`shell/nav.ts`), a
 collapsible Chats list of every authoring session newest first (the open one has a filled dot),
