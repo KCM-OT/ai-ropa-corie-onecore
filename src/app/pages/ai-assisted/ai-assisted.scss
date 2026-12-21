@@ -338,6 +338,43 @@ blockquote {
   font-size: var(--oc-font-size-sm);
 }
 
+.law {
+  margin-top: var(--oc-spacing-6);
+  padding-top: var(--oc-spacing-5);
+  border-top: var(--oc-container-border-width) solid var(--oc-border);
+
+  > ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--oc-spacing-4);
+    margin: 0 0 var(--oc-spacing-3);
+    padding: 0;
+    list-style: none;
+  }
+
+  > p {
+    margin: 0;
+  }
+}
+
+.law-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--oc-spacing-2);
+}
+
+.law-notes {
+  margin: var(--oc-spacing-2) 0 0;
+  padding-left: var(--oc-spacing-5);
+  font-size: var(--oc-font-size-sm);
+  line-height: var(--oc-line-height-relaxed);
+
+  li + li {
+    margin-top: var(--oc-spacing-1);
+  }
+}
+
 // Wide draft panel (the 70% share): use the width for columns.
 .draft-scroll {
   padding: var(--oc-spacing-5) var(--oc-spacing-6);

@@ -619,6 +619,31 @@
                 </p>
               </section>
             </div>
+
+            @if (regimeSummary(); as law) {
+              <section class="law" aria-labelledby="law-title">
+                <h3 id="law-title">Applicable law</h3>
+                <ul>
+                  @for (r of law.regimes; track r.code) {
+                    <li>
+                      <div class="law-head">
+                        <span class="field-label">{{ r.name }}</span>
+                        <span class="sub">Record required by {{ r.recordDuty }}</span>
+                        @if (law.badge) {
+                          <oc-badge size="sm">{{ law.badge }}</oc-badge>
+                        }
+                      </div>
+                      <ul class="law-notes">
+                        @for (n of r.notes; track n) {
+                          <li>{{ n }}</li>
+                        }
+                      </ul>
+                    </li>
+                  }
+                </ul>
+                <p class="sub">{{ law.tip }}</p>
+              </section>
+            }
           }
         }
       </div>

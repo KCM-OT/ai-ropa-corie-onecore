@@ -442,6 +442,13 @@ export class AiAssisted {
     if (!regimes.length) return null;
     const source = regimes[0].source;
     return {
+      regimes: regimes.map((r) => ({
+        code: r.code,
+        name: r.name,
+        recordDuty: r.recordDuty,
+        // The notes name some record fields by their JSON key, e.g. "(lgpdLegalBasis)"; drop those.
+        notes: r.notes.map((n) => n.replace(/\s*\([a-z]+[A-Z]\w*\)/g, '')),
+      })),
       names: regimes.map((r) => r.name).join(' + '),
       duties: regimes.map((r) => r.recordDuty).join(', '),
       badge: source === 'assumed' ? 'Baseline' : source === 'inferred' ? 'Suggested' : null,
