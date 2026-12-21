@@ -153,6 +153,19 @@ oc-assistant-composer {
     font-size: var(--oc-font-size-sm);
     font-weight: var(--oc-font-weight-emphasis);
   }
+
+  .with-tip {
+    display: flex;
+    align-items: center;
+    gap: var(--oc-spacing-1);
+  }
+
+  .regime {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--oc-spacing-2);
+  }
 }
 
 .missing {

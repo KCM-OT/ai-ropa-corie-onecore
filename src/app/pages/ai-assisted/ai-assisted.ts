@@ -35,6 +35,7 @@ import {
 import { OcAvatar } from '@onetrust/onecore/avatar';
 import { OcBadge } from '@onetrust/onecore/badge';
 import { OcButton } from '@onetrust/onecore/button';
+import { OcInfoTip } from '@onetrust/onecore/info-tip';
 import {
   OcDialog,
   OcDialogDescription,
@@ -259,6 +260,7 @@ function listText(items: string[]): string {
     OcAssistantViewport,
     OcAvatar,
     OcBadge,
+    OcInfoTip,
     OcButton,
     OcDialog,
     OcDialogDescription,
@@ -427,6 +429,30 @@ export class AiAssisted {
   protected readonly report = computed<RopaCheckReport>(() =>
     runRopaChecks(this.record(), { inventory: INVENTORY, posture: POSTURE, existing: EXISTING }),
   );
+
+  /**
+   * The laws whose record rules apply (the skill's SKILL.md step 2), shown once the owning entity
+   * is known. The checks infer them from the entity's jurisdiction, the record's jurisdiction and
+   * where the data subjects are; with no link they fall back to EU GDPR as the baseline. The skill
+   * asks for an inferred regime to be shown as a suggestion for the privacy team to confirm.
+   */
+  protected readonly regimeSummary = computed(() => {
+    if (!this.started() || !this.subsidiaryId()) return null;
+    const regimes = this.report().regimes;
+    if (!regimes.length) return null;
+    const source = regimes[0].source;
+    return {
+      names: regimes.map((r) => r.name).join(' + '),
+      duties: regimes.map((r) => r.recordDuty).join(', '),
+      badge: source === 'assumed' ? 'Baseline' : source === 'inferred' ? 'Suggested' : null,
+      tip:
+        source === 'assumed'
+          ? 'No EU, UK, Swiss or Brazilian link was found, so GDPR Article 30 is the baseline. The privacy team confirms which laws apply.'
+          : source === 'inferred'
+            ? "Suggested from where the owning entity is and the record's jurisdiction. The privacy team confirms which laws apply."
+            : 'The laws named for this record. Each one adds its own record items.',
+    };
+  });
 
   protected readonly questions = computed<Question[]>(() =>
     this.started()

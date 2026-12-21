@@ -412,6 +412,26 @@
                 </dd>
               }
             </div>
+            <div>
+              <dt class="with-tip">
+                Applicable law
+                @if (regimeSummary(); as r) {
+                  <button oc-info-tip [text]="r.tip"></button>
+                }
+              </dt>
+              @if (isUpdating('basic:entity')) {
+                <dd class="updating"><oc-skeleton class="sk-line" /></dd>
+              } @else if (regimeSummary(); as r) {
+                <dd class="regime">
+                  <span>{{ r.names }} <span class="sub">· {{ r.duties }}</span></span>
+                  @if (r.badge) {
+                    <oc-badge size="sm">{{ r.badge }}</oc-badge>
+                  }
+                </dd>
+              } @else {
+                <dd class="missing">Not set yet</dd>
+              }
+            </div>
             @if (duplicateDecision(); as d) {
             @if (d.action !== 'use') {
               <div>

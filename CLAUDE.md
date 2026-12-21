@@ -106,6 +106,10 @@ Ported from the React/Vitreus prototype in `../ai-ropa-datamapping` (same data a
   partial reply to make the message editable.
   The draft panel shows an `oc-skeleton` of the whole record while the first reply builds it, then
   a skeleton on any block (name, entity, role, field) whose value changes, for `UPDATE_MS`.
+  Once an owning entity is chosen, the panel's Applicable law row shows the regimes the checks
+  report (`report.regimes`: EU GDPR, UK GDPR, Swiss FADP, Brazil LGPD, with each one's record
+  article). An inferred regime is badged Suggested, as the skill asks (the privacy team confirms it);
+  with no EU, UK, Swiss or Brazilian link it shows the EU GDPR Baseline. An info tip says which.
 - **Attached documents** (`data/document-text.ts`): both composers accept .docx, .doc (Word 97–2003),
   .pdf, .rtf and .txt (also .md/.csv), up to 10 MB, read in the browser. .docx is unzipped with
   `fflate` (a two-column table row reads "Label: value"), .doc through its piece table with `cfb`,
