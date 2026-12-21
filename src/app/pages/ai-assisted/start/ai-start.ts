@@ -11,7 +11,7 @@ import {
 } from '@onetrust/onecore/assistant';
 import { OcBadge } from '@onetrust/onecore/badge';
 import { OcButton } from '@onetrust/onecore/button';
-import { OcCard } from '@onetrust/onecore/card';
+import { OcCard, OcCardContent } from '@onetrust/onecore/card';
 import { OcIcon } from '@onetrust/onecore/icon';
 import { OcIconButton } from '@onetrust/onecore/icon-button';
 import { OcTextarea } from '@onetrust/onecore/textarea';
@@ -61,6 +61,7 @@ const DUE_SOON_DAYS = 7;
     OcBadge,
     OcButton,
     OcCard,
+    OcCardContent,
     OcIcon,
     OcIconButton,
     OcTextarea,

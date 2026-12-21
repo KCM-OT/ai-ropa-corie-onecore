@@ -1,7 +1,7 @@
 # RoPA prototype on OneCore
 
 Angular 21 prototype of OneTrust Privacy Management → Data Mapping (RoPA records), built on
-the OneCore design system (`@onetrust/onecore`, pinned to 1.0.0).
+the OneCore design system (`@onetrust/onecore`, pinned to 1.4.0).
 Upgrade on purpose: install the exact version with npm 11, then run
 `npx ng update @onetrust/onecore --migrate-only --from=<old> --to=<new>` for the migration report
 (`onecore-upgrade-report.md`; don't commit it) and read the Release Notes.

@@ -66,7 +66,7 @@
           @for (s of visible(); track s.id) {
             <li>
               <oc-card class="action-card">
-                <div class="action">
+                <oc-card-content class="action">
                   <p class="eyebrow">
                     @if (s.source === 'document') {
                       <oc-icon name="file-half-dashed" variant="outline" />
@@ -89,7 +89,7 @@
                     @let d = due(s);
                     <oc-badge size="sm" [color]="d.color">{{ d.label }}</oc-badge>
                   </div>
-                </div>
+                </oc-card-content>
               </oc-card>
             </li>
           }
