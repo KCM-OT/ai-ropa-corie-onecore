@@ -1,0 +1,57 @@
+{
+  "role": "controller",
+  "subsidiaryId": "sub-group",
+  "name": "Pre-employment screening — Switzerland",
+  "description": "Candidates for roles in our Zurich office are screened before an offer, including a criminal record extract.",
+  "status": "draft",
+  "purpose": "Verify the suitability of shortlisted candidates before an offer is made",
+  "legalBasis": "Legitimate interests",
+  "managingOrganization": "Talent Acquisition",
+  "businessProcessOwner": "Anna Keller",
+  "controllerDetails": "Solera Group, privacy@solera.example; DPO: dpo@solera.example",
+  "dataSubjectCategories": [
+    "Job applicants"
+  ],
+  "dataSubjectLocations": [
+    "Switzerland"
+  ],
+  "retentionPeriod": "6 months after the role is filled",
+  "recipients": "Talent Acquisition; Checkr (processor)",
+  "internationalTransfers": "Checkr processes extracts in the United States under the EU SCCs recognised by the FDPIC",
+  "securityMeasures": "Encryption at rest and in transit, RBAC, audit logging",
+  "jurisdiction": "Switzerland",
+  "fieldMeta": {
+    "purpose": {
+      "provenance": "ai",
+      "confidence": 0.9,
+      "evidence": "screened before an offer",
+      "rationale": "Stated."
+    }
+  },
+  "relationships": [
+    {
+      "type": "vendor",
+      "name": "Checkr",
+      "confidence": 0.91,
+      "evidence": "Checkr processes extracts",
+      "rationale": "Named.",
+      "status": "suggested"
+    },
+    {
+      "type": "personalData",
+      "name": "Criminal record extract",
+      "confidence": 0.88,
+      "evidence": "criminal record extract",
+      "rationale": "Swiss sensitive data (Art. 5(c) FADP).",
+      "status": "suggested"
+    },
+    {
+      "type": "personalData",
+      "name": "Name",
+      "confidence": 0.87,
+      "evidence": "candidates",
+      "rationale": "Referenced.",
+      "status": "suggested"
+    }
+  ]
+}

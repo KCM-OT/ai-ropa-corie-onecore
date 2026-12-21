@@ -4,6 +4,7 @@
 
 **Owning entity:** {owning entity path, e.g. Solera Group › Solera EMEA Holdings › Solera UK Ltd.}
 **Role detail:** {roleDetail}
+**Applicable law:** {regimes, e.g. UK GDPR (inferred from the owning entity) · EU GDPR (data subjects in France)}
 
 > {summary}
 

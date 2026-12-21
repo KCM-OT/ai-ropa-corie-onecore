@@ -12,6 +12,9 @@ For `"processor"` records, see `processor-mode.md`.
 | `role` | `controller`, `joint_controller`, `processor` | Prototype `ProcessingRole`. Shown as Controller / Joint controller / Processor. |
 | `subsidiaryId` | A subsidiary `id`, e.g. `sub-de` | The legal entity that owns the record. Must match the inventory's `subsidiaries` list. |
 | `roleDetail` | Short text | e.g. "Joint controller with Solera Group under Art. 26". The prototype shows this in the records list in place of the purpose. |
+| `regimes` | List of `EU_GDPR`, `UK_GDPR`, `CH_FADP`, `BR_LGPD` | The laws whose record rules apply. Optional: when absent, the checks infer them from the owning entity's location, `jurisdiction` and `dataSubjectLocations`. See `jurisdictions.md`. |
+| `dataSubjectLocations` | List of places, e.g. `["Brazil"]` | Where the people whose data this is are located. Used to infer regimes. |
+| `lgpdLegalBasis` | One of the ten LGPD Art. 7 bases | Brazil only, controller records. See `jurisdictions.md`. |
 
 Subsidiaries form a tree: a `holding` company, `regional` groupings, and `legal_entity` companies
 beneath them. Records belong to the entity that owns the processing. Prefer a legal entity, or
@@ -74,6 +77,8 @@ formula; processor records use the seven-item Art. 30(2) score in `processor-mod
 {
   "role": "controller",
   "subsidiaryId": "sub-group",
+  "regimes": ["EU_GDPR"],
+  "dataSubjectLocations": ["Germany", "France"],
   "roleDetail": "Controller for global recruitment",
   "name": "AI-Assisted Candidate Screening",
   "description": "…",
@@ -124,7 +129,7 @@ Drafts use the prototype's `ProcessingActivity` field names, so they map onto it
 | All controller fields above, `role`, `subsidiaryId`, `roleDetail`, `relationships`, `fieldMeta`, `status` | Yes, same name |
 | `jointControllers`, `jointArrangement` | Yes, same name |
 | Processor fields (`processorDetails`, `controllers`, `processingCategories`, `dpaReference`) | Yes, same name (see `processor-mode.md`) |
-| `controllerDetails` | No; skill only |
+| `controllerDetails`, `regimes`, `dataSubjectLocations`, `lgpdLegalBasis` | No; skill only |
 
-`controllerDetails` is an Article 30(1)(a) requirement the skill adds. When handing a draft to the
+`controllerDetails` is an Article 30(1)(a) requirement the skill adds; the regime fields support the UK, Swiss and Brazilian rules. When handing a draft to the
 prototype, mention that it would otherwise be lost.

@@ -1,6 +1,6 @@
 ---
 name: ropa-authoring
-description: Create a GDPR Article 30 Record of Processing Activity (RoPA) through conversation or from a source document (project brief, vendor contract/DPA, DPIA, intake form, SOP, email). Handles controller and joint-controller records (Art. 30(1), Art. 26) and processor records (Art. 30(2)) for processing carried out on behalf of clients, owned by a specific group subsidiary. Use when the user wants to draft, create, or document a processing activity, build a RoPA entry, create a processor or joint-controller record, or turn a description of what a team does with personal data into an Article 30 record.
+description: Create a GDPR Article 30 Record of Processing Activity (RoPA) through conversation or from a source document (project brief, vendor contract/DPA, DPIA, intake form, SOP, email). Handles controller and joint-controller records (Art. 30(1), Art. 26) and processor records (Art. 30(2)) for processing carried out on behalf of clients, owned by a specific group subsidiary. Applies the record rules of the EU GDPR, UK GDPR, Swiss FADP (Art. 12) and Brazil's LGPD (Art. 37). Use when the user wants to draft, create, or document a processing activity, build a RoPA entry, create a processor or joint-controller record, or turn a description of what a team does with personal data into an Article 30 record.
 ---
 
 # RoPA Authoring
@@ -20,6 +20,7 @@ Read these when you reach the step that needs them:
 - `references/processor-mode.md` — how to decide the role, plus processor (Art. 30(2)) fields, extraction cues, checks and assessment ownership
 - `references/extraction-rules.md` — how to extract values, calibrate confidence, classify relationships, flag special-category data
 - `references/posture-rules.md` — risk conditions, review-cadence tiers, and assessment triggers (PIA/LIA/TIA/PbD/AI Risk)
+- `references/jurisdictions.md` — which regimes apply (EU GDPR, UK GDPR, Swiss FADP, Brazil LGPD), and each one's record items, legal bases, sensitive data, transfer rules and exemptions
 - `templates/ropa-record.md` — controller output layout
 - `templates/ropa-processor-record.md` — processor output layout
 - `scripts/ropa_check.py` — deterministic checks (completeness, validation, posture, inventory matching, duplicates) for both record types. Always run it; don't compute these by hand.
@@ -51,9 +52,17 @@ owns this activity?"* Refer to it as the "group entity", not the "group company"
 subsidiary in the inventory's `subsidiaries` list. Prefer a legal entity over a regional grouping,
 because controllers and processors are legal entities. Don't guess the entity.
 
-Tell the user which role and entity you've recorded and why, in one sentence. Set `role`,
-`subsidiaryId` and a short `roleDetail` (e.g. "Processor on behalf of enterprise SaaS clients",
-"Joint controller with Solera Group under Art. 26") in the draft JSON.
+**Applicable regimes.** Work out which laws' record rules apply, using
+`references/jurisdictions.md`. Look at the group entity's location and where the data subjects
+are, for example by asking: *"Where are the people whose data this is?"* Record the answer in
+`dataSubjectLocations`. Set `regimes` (`EU_GDPR`, `UK_GDPR`, `CH_FADP`, `BR_LGPD`) only when the
+user or the source confirms them; otherwise the checks script infers them. Present an inferred
+regime as a suggestion for the privacy team to confirm. If none applies, GDPR Article 30 is the
+baseline.
+
+Tell the user which role, entity and regimes you've recorded and why, in one or two sentences. Set
+`role`, `subsidiaryId` and a short `roleDetail` (e.g. "Processor on behalf of enterprise SaaS
+clients", "Joint controller with Solera Group under Art. 26") in the draft JSON.
 
 ### 3. Extract a draft
 As soon as the user has described the activity in any detail, extract structured fields following
@@ -75,7 +84,8 @@ python3 scripts/ropa_check.py draft.json \
   --posture assets/posture.default.json \
   [--existing existing-records.json]
 ```
-The script reads `role` and reports: the owning entity and its place in the group, completeness %,
+The script reads `role` and reports: the owning entity and its place in the group, the applicable
+regimes (stated, inferred or assumed) with notes on each, completeness %,
 confidence band per field, validation warnings, unresolved inventory relationships, possible
 duplicates (processor records are compared only with processor records), active risk conditions,
 required assessments (with an owner for processor records), and review cadence.
@@ -95,12 +105,16 @@ Briefly tell the user what you captured and what is still thin or missing. Prior
 3. Validation warnings — especially legal basis, retention period, cross-border transfer destination and safeguards, automated decisions, and the Art. 9 condition for special-category data
 4. Controller / DPO contact details (Art. 30(1)(a))
 5. Joint controllers only — each joint controller's name and contact details, and the Art. 26 arrangement
+6. Regime-specific items, from warnings tagged `[UK GDPR]`, `[FADP]` or `[LGPD]`. For example: the
+   LGPD legal basis (`lgpdLegalBasis`), Swiss sensitive data such as criminal proceedings or social
+   assistance, and the State and guarantee for each disclosure abroad
 
 **Processor records**
 1. Missing required items — the owning entity, processor details, each controller's name and contact, categories of processing, transfers, security measures
 2. Low-confidence fields (< 0.6)
 3. Validation warnings — transfer destination and safeguard, per-controller processing categories, special-category data
 4. Good practice — the DPA reference and sub-processor authorisation (Art. 28)
+5. Regime-specific items, from warnings tagged `[UK GDPR]`, `[FADP]` or `[LGPD]`
 
 When the user adds detail, re-extract from the **full** combined narrative, update the JSON, and
 re-run the script.
@@ -123,7 +137,13 @@ or Markdown).
 - Use the prototype's field names and role values (`role`, `subsidiaryId`, `roleDetail`) so drafts map straight onto its records.
 - Evidence must be a short verbatim quote from the source.
 - Keep prose short. The structured record does the heavy lifting.
-- Flag special-category (Art. 9) data prominently whenever it appears.
+- Flag special-category (Art. 9) data prominently whenever it appears. Under the Swiss FADP and
+  Brazil's LGPD, use their own definitions of sensitive data (`references/jurisdictions.md`).
+- When several regimes apply, the record must meet all of them: ask for the union of their items and
+  say which regime needs which. Use each regime's own terms in that regime's notes (for example
+  *operador* and *encarregado* for Brazil, "disclosure abroad" for Switzerland).
+- Small-organisation exemptions are for the privacy team to decide. Mention them, but always draft
+  the record.
 - Use the script for all scoring and rule evaluation so results match the prototype exactly.
 
 ## Beyond the prototype
@@ -133,3 +153,6 @@ Article 30 items. Ask for these too, and mark them as gaps if unknown:
   recorded as `controllerDetails`
 - **Art. 30(1)(e)** — the destination country of each transfer, and for transfers under
   Art. 49(1) second subparagraph, documentation of suitable safeguards
+- **Regimes** — `regimes`, `dataSubjectLocations` and the Brazilian `lgpdLegalBasis` aren't
+  prototype fields yet. The prototype's checks panel infers regimes from the owning entity and the
+  jurisdiction field.

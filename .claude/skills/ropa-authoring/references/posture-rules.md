@@ -8,20 +8,27 @@ product. They're configurable: pass a different `--posture` JSON to change them.
 
 ## Risk conditions
 The **text corpus** is: name + description + purpose + data subject categories, lowercased.
+Keywords match **whole words only**, so "ai" doesn't match "email", "maintain" or "claims", and
+"minor" doesn't match "minority". This whole-word matching, the full Art. 9 list and EEA-aware
+transfers were adopted from the ropa-agent's checks (oneagent-builder, branch `task/AA-61508`).
 
 | Condition | Label | Triggered when |
 |---|---|---|
-| `specialCategory` | Special-category data | A non-rejected personal-data relationship is a special category in the inventory (or its name contains one), **or** the corpus contains health, biometric, ethnic, racial or genetic |
-| `internationalTransfer` | International transfer | `internationalTransfers` is non-empty and doesn't start with none / no / n/a / not applicable / domestic / within |
+| `specialCategory` | Special-category data | A non-rejected personal-data relationship is a special category in the inventory, **or** its name or the corpus contains an Art. 9 term: health (not "health and safety"), medical, biometric, genetic, racial, ethnic, political opinion, religion, philosophical belief, trade union, sex life, sexual orientation |
+| `internationalTransfer` | International transfer | `internationalTransfers` describes a transfer abroad. Not triggered by none / no / n/a / not applicable / domestic / within…. Triggered by "outside the EU/EEA" or a named third country (from `assets/countries.json`; "US" only in capitals). For a record under EU GDPR only, text naming only EEA places ("EU only", "hosted in Ireland") is not a transfer; under UK, Swiss or Brazilian rules it is. Text with no known place counts as a transfer |
 | `legitimateInterests` | Legitimate interests basis | `legalBasis` = Legitimate interests |
-| `automatedDecisions` | Automated decisions / AI | Corpus contains: ai, artificial intelligence, machine learning, model, algorithm, automated decision(-making), profiling, scoring, predict, recommendation engine |
-| `largeScale` | Large-scale processing | large-scale, large scale, nationwide, millions, all customers, all users, entire user base, across all, high volume |
-| `systematicMonitoring` | Systematic monitoring | monitor, monitoring, tracking, "track ", surveillance, observ, behavioral, behaviour, geolocation tracking |
-| `vulnerableSubjects` | Vulnerable data subjects | child, children, minor, student, patient, vulnerable, elderly |
+| `automatedDecisions` | Automated decisions / AI | AI, artificial intelligence, machine learning, ML, LLM, language / predictive / ML / AI / scoring / risk model, algorithm…, automated decision(-making), profiling, scoring, predict…, recommendation engine |
+| `largeScale` | Large-scale processing | large-scale, nationwide, millions, all customers, all users, entire user base, across all, high volume |
+| `systematicMonitoring` | Systematic monitoring | monitor…, track / tracks / tracked / tracking (not "track record"), surveillance, observ…, behaviour / behavioral… |
+| `vulnerableSubjects` | Vulnerable data subjects | child, children, minors, student(s), patient(s), vulnerable, elderly |
 | `newActivity` | New / draft activity | Status is draft, or created within the last 90 days |
 
-Keyword matching is plain substring matching, so "ai" also matches inside words like "maintain".
-That's a known prototype quirk; treat `automatedDecisions` hits as prompts to confirm with the user.
+Keyword hits are signals, not findings. Confirm `automatedDecisions` and `systematicMonitoring`
+hits with the user.
+
+The prototype's posture panel (`lib/posture.ts`) uses the same keyword matchers as the checks
+(`lib/ropa-check.ts`). Its transfer rule is still the simpler one: it doesn't treat EEA-only
+destinations differently.
 
 ## Assessment triggers (default)
 | Assessment | Required when any of |

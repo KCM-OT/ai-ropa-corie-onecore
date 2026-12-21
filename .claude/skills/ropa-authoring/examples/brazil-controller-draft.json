@@ -1,0 +1,58 @@
+{
+  "role": "controller",
+  "subsidiaryId": "sub-group",
+  "name": "Customer support — Brazil",
+  "description": "Support for customers in Brazil by chat, email and phone, with case history kept for warranty claims.",
+  "status": "draft",
+  "purpose": "Resolve support cases for Brazilian customers",
+  "legalBasis": "Contract",
+  "lgpdLegalBasis": "Contract",
+  "managingOrganization": "LATAM Customer Success",
+  "businessProcessOwner": "Rafael Souza",
+  "controllerDetails": "Solera Group, privacy@solera.example; encarregado: dpo@solera.example",
+  "dataSubjectCategories": [
+    "Customers"
+  ],
+  "dataSubjectLocations": [
+    "Brazil"
+  ],
+  "retentionPeriod": "5 years after case closure",
+  "recipients": "LATAM Customer Success; Zendesk (operador)",
+  "internationalTransfers": "Zendesk hosts case data in the United States under standard contractual clauses",
+  "securityMeasures": "Encryption, SSO, MFA, audit logging",
+  "jurisdiction": "Brazil",
+  "fieldMeta": {
+    "lgpdLegalBasis": {
+      "provenance": "ai",
+      "confidence": 0.82,
+      "evidence": "under the customer contract",
+      "rationale": "Strongly implied."
+    }
+  },
+  "relationships": [
+    {
+      "type": "vendor",
+      "name": "Zendesk",
+      "confidence": 0.91,
+      "evidence": "Zendesk hosts case data",
+      "rationale": "Named.",
+      "status": "suggested"
+    },
+    {
+      "type": "personalData",
+      "name": "Name",
+      "confidence": 0.87,
+      "evidence": "customers",
+      "rationale": "Referenced.",
+      "status": "suggested"
+    },
+    {
+      "type": "personalData",
+      "name": "Email address",
+      "confidence": 0.87,
+      "evidence": "email",
+      "rationale": "Referenced.",
+      "status": "suggested"
+    }
+  ]
+}

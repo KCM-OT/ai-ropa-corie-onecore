@@ -76,6 +76,11 @@ is **unresolved**. Say so, and ask whether it should be added to the inventory.
 | **Health data** (special) | health data, mental health, counseling, medical, health assessment |
 | **Biometric data** (special) | biometric |
 | **Racial or ethnic origin** (special) | racial, ethnic origin, ethnicity |
+| **Genetic data** (special) | genetic, DNA |
+| **Political opinions** (special) | political opinion, political affiliation |
+| **Religious or philosophical beliefs** (special) | religion, religious, faith, philosophical belief |
+| **Trade union membership** (special) | trade union, union membership |
+| **Sex life or sexual orientation** (special) | sex life, sexual orientation |
 
 ### Security measure vocabulary
 End-to-end encryption; encryption at rest and in transit; encryption in transit; encryption;

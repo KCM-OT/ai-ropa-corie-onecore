@@ -3,7 +3,8 @@
 A [Claude Code](https://code.claude.com) skill that drafts GDPR Article 30 Records of Processing
 Activity through conversation or from a source document. It uses the prototype's three roles,
 **controller**, **joint controller** (Art. 26) and **processor** (Art. 30(2)), and records which
-group company (`subsidiaryId`) owns each record.
+group company (`subsidiaryId`) owns each record. It applies the record rules of the EU GDPR,
+the UK GDPR, the Swiss FADP (Art. 12) and Brazil's LGPD (Art. 37); see `references/jurisdictions.md`.
 
 The skill packages the authoring logic from this prototype: the extraction rules, confidence
 scoring, completeness, duplicate detection and posture rules (PIA/LIA/TIA/PbD/AI Risk triggers and
@@ -37,12 +38,14 @@ Every draft is for human review. The skill doesn't save records anywhere.
 | `references/fields.md` | Controller (Art. 30(1)) fields, legal bases, completeness formula |
 | `references/processor-mode.md` | Choosing controller vs processor, processor (Art. 30(2)) fields and checks |
 | `references/extraction-rules.md` | Confidence calibration, label aliases, relationship types, special-category cues |
+| `references/jurisdictions.md` | Which regimes apply (EU, UK, Swiss, Brazil), and each one's record rules, with sources |
 | `references/posture-rules.md` | Risk conditions, assessment triggers, review cadence |
 | `templates/` | Output layouts for controller and processor records |
 | `scripts/ropa_check.py` | Scoring and checks (Python 3, standard library only) |
 | `assets/inventory.example.json` | Sample vendors/assets/data categories (the prototype's demo data) |
 | `assets/posture.default.json` | Default posture rules (from `lib/seed.ts`) |
-| `examples/` | Sample controller, joint-controller and processor drafts to try the checks script on |
+| `assets/countries.json` | EEA and non-EEA country names for the transfer checks (from the ropa-agent); the prototype's `lib/ropa-check.ts` imports this file |
+| `examples/` | Sample controller, joint-controller, processor, Swiss and Brazilian drafts to try the checks script on |
 
 ## Running the checks directly
 

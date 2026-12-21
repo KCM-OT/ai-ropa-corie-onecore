@@ -11,6 +11,10 @@ Records carry the prototype's `role` field: "controller", "joint_controller" or
 accepted. Processor records (Art. 30(2)) get their own required fields and checks;
 see references/processor-mode.md.
 
+Applicable regimes (EU GDPR, UK GDPR, Swiss FADP, Brazil LGPD) come from the record's
+`regimes`, or are inferred from where the owning entity and data subjects are. Each
+adds its own checks; see references/jurisdictions.md.
+
 Usage:
   python3 ropa_check.py draft.json [--inventory inv.json] [--posture posture.json]
                                    [--existing records.json]
@@ -20,6 +24,7 @@ Prints a JSON report to stdout. Standard library only.
 
 import argparse
 import json
+import os
 import re
 import sys
 from datetime import datetime, timezone
@@ -130,37 +135,141 @@ ASSESSMENT_NAME = {
     "AIRisk": "AI Risk Assessment",
 }
 
-AI_KEYWORDS = [
-    "ai", "artificial intelligence", "machine learning", "model", "algorithm",
-    "automated decision", "automated decision-making", "profiling", "scoring",
-    "predict", "recommendation engine",
-]
-LARGE_SCALE_KEYWORDS = [
-    "large-scale", "large scale", "nationwide", "millions", "all customers",
-    "all users", "entire user base", "across all", "high volume",
-]
-MONITORING_KEYWORDS = [
-    "monitor", "monitoring", "tracking", "track ", "surveillance", "observ",
-    "behavioral", "behaviour", "geolocation tracking",
-]
-VULNERABLE_KEYWORDS = [
-    "child", "children", "minor", "student", "patient", "vulnerable", "elderly",
-]
-SPECIAL_TEXT_KEYWORDS = ["health", "biometric", "ethnic", "racial", "genetic"]
+def _terms(*terms):
+    """One case-insensitive, whole-word pattern (ASCII word boundaries, as in the TS port).
+    Adopted from the ropa-agent's checks (oneagent-builder, task/AA-61508)."""
+    return re.compile(r"(?<!\w)(?:" + "|".join(terms) + r")(?!\w)", re.I | re.A)
+
+
+# Whole words only, so "ai" doesn't fire on "maintain" or "claims", "minors" not on "minority",
+# and "track record" isn't monitoring. Matched against lowercased text.
+AI_TERMS = _terms(
+    r"ai", r"artificial intelligence", r"machine learning", r"ml", r"llms?",
+    r"(?:language|predictive|ml|ai|scoring|risk) models?", r"algorithm\w*",
+    r"automated decision(?:[- ]making)?s?", r"profiling", r"scoring", r"predict\w*",
+    r"recommendation engines?",
+)
+LARGE_SCALE_TERMS = _terms(
+    r"large[- ]scale", r"nationwide", r"millions", r"all (?:customers|users)",
+    r"entire user base", r"across all", r"high[- ]volume",
+)
+MONITORING_TERMS = _terms(
+    r"monitor\w*", r"track(?:s|ed|ing)?(?! record)", r"surveillance", r"observ\w*", r"behaviou?r\w*",
+)
+VULNERABLE_TERMS = _terms(
+    r"child(?:ren)?", r"minors", r"students?", r"patients?", r"vulnerable", r"elderly",
+)
+# GDPR Art. 9(1) special categories, matched in the text and in personal-data relationship names.
+SPECIAL_CATEGORY_TERMS = _terms(
+    r"health\w*(?! and safety)", r"medical", r"biometric\w*", r"genetic\w*", r"racial", r"ethnic\w*",
+    r"political opinions?", r"religio\w*", r"philosophical beliefs?", r"trade unions?",
+    r"sex life", r"sexual orientation",
+)
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "countries.json"),
+          encoding="utf-8") as _f:
+    _COUNTRIES = json.load(_f)
+# A named third country or international organisation (matched in lowercased text).
+THIRD_COUNTRY = _terms(
+    *(re.escape(c) for c in _COUNTRIES["nonEea"]),
+    r"third countr(?:y|ies)", r"international organi[sz]ations?", r"worldwide", r"global",
+)
+# "US" counts only in capitals, so the pronoun "us" doesn't.
+US_TERM = re.compile(r"(?<!\w)US(?!\w)", re.A)
+EEA_PLACE = _terms(
+    *(re.escape(c) for c in _COUNTRIES["eea"]),
+    r"eu", r"eea", r"european union", r"european economic area",
+)
+OUTSIDE_EEA = re.compile(r"outside (?:of )?(?:the )?(?:eu|eea|european)|non[- ](?:eu|eea)\b", re.I)
 
 TRANSFER_SAFEGUARD = re.compile(
     r"\bsccs?\b|standard contractual|adequacy|\bbcrs?\b|binding corporate|"
-    r"data privacy framework|\bdpf\b|\bidta\b|derogation|art(icle)?\.?\s*49",
+    r"data privacy framework|\bdpf\b|\bidta\b|derogation|art(icle)?\.?\s*49|"
+    r"uk addendum|fdpic|federal council|standard data protection clauses|"
+    r"\banpd\b|cl[aá]usulas[- ]padr[aã]o|global corporate rules|normas corporativas|explicit consent|"
+    r"specific (and highlighted )?consent",
     re.I,
 )
-# Common third-country destinations; a heuristic for "is a destination named?".
-TRANSFER_DESTINATION = re.compile(
-    r"\b(united states|u\.?s\.?a?|america|canada|mexico|brazil|argentina|chile|colombia|"
-    r"india|china|hong kong|japan|south korea|korea|singapore|philippines|malaysia|vietnam|"
-    r"indonesia|thailand|taiwan|australia|new zealand|israel|turkey|uae|united arab emirates|"
-    r"saudi arabia|egypt|south africa|nigeria|kenya|morocco|russia|ukraine|serbia|"
-    r"switzerland|norway|iceland|united kingdom|uk|great britain|third countr(y|ies)|"
-    r"international organi[sz]ation|worldwide|global)\b",
+
+# ---- jurisdictions (references/jurisdictions.md) ----
+
+REGIME_ORDER = ["EU_GDPR", "UK_GDPR", "CH_FADP", "BR_LGPD"]
+
+REGIME_INFO = {
+    "EU_GDPR": {"name": "EU GDPR", "recordDuty": "Art. 30 GDPR"},
+    "UK_GDPR": {"name": "UK GDPR", "recordDuty": "Art. 30 UK GDPR"},
+    "CH_FADP": {"name": "Swiss FADP", "recordDuty": "Art. 12 FADP"},
+    "BR_LGPD": {"name": "Brazil LGPD", "recordDuty": "Art. 37 LGPD"},
+}
+
+REGIME_NOTES = {
+    "EU_GDPR": [
+        "Exemption (Art. 30(5)): fewer than 250 persons, unless the processing is likely to result in a risk, "
+        "is not occasional, or includes special-category or criminal-offence data.",
+    ],
+    "UK_GDPR": [
+        "Same record items as the EU text; keep it in writing and give it to the UK regulator on request "
+        "(Art. 30(3)-(4)).",
+        "Exemption (Art. 30(5)): as in the EU.",
+        "From a UK entity, a transfer to the EU/EEA is a restricted transfer under UK law.",
+    ],
+    "CH_FADP": [
+        "Record items (Art. 12(2)): controller identity, purpose, data subject and data categories, recipient "
+        "categories; if possible retention and security; if disclosed abroad, the State and the Art. 16(2) "
+        "guarantee. No legal-basis field.",
+        "Sensitive personal data (Art. 5(c)) also covers administrative or criminal proceedings and sanctions, "
+        "and social assistance measures.",
+        "Exemption (Ordinance Art. 24): fewer than 250 employees on 1 January, unless a large volume of sensitive "
+        "personal data is processed or high-risk profiling is carried out.",
+    ],
+    "BR_LGPD": [
+        "Art. 37: controller (controlador) and operator (operador) keep records, especially for processing based "
+        "on legitimate interest. The law lists no record contents.",
+        "Record the Art. 7 legal basis (lgpdLegalBasis); sensitive data needs an Art. 11 basis.",
+        "Small processing agents may keep a simplified record (Res. CD/ANPD 2/2022, Art. 9), unless excluded "
+        "(high-risk processing, revenue or economic-group limits).",
+    ],
+}
+
+# Places that point to each regime. "Northern Ireland" is removed before the EU test.
+REGIME_PLACES = {
+    "EU_GDPR": re.compile(
+        r"\b(eu|eea|european union|austria|belgium|bulgaria|croatia|cyprus|czechia|czech republic|denmark|"
+        r"estonia|finland|france|germany|greece|hungary|ireland|italy|latvia|lithuania|luxembourg|malta|"
+        r"netherlands|poland|portugal|romania|slovakia|slovenia|spain|sweden|iceland|liechtenstein|norway)\b",
+        re.I,
+    ),
+    "UK_GDPR": re.compile(
+        r"\b(united kingdom|uk|great britain|britain|england|scotland|wales|northern ireland)\b", re.I
+    ),
+    "CH_FADP": re.compile(r"\b(switzerland|swiss|schweiz|suisse|svizzera)\b", re.I),
+    "BR_LGPD": re.compile(r"\b(brazil|brasil|brazilian)\b", re.I),
+}
+
+LGPD_BASES = [
+    "Consent", "Legal or regulatory obligation", "Public administration", "Research", "Contract",
+    "Exercise of rights", "Protection of life", "Health protection", "Legitimate interests",
+    "Credit protection",
+]
+GDPR_TO_LGPD = {
+    "Consent": "Consent",
+    "Legal obligation": "Legal or regulatory obligation",
+    "Public task": "Public administration",
+    "Contract": "Contract",
+    "Vital interests": "Protection of life",
+    "Legitimate interests": "Legitimate interests",
+}
+# Art. 7 bases that Art. 11 doesn't allow for sensitive personal data.
+LGPD_NOT_FOR_SENSITIVE = {"Legitimate interests", "Credit protection", "Contract"}
+
+CH_EXTRA_SENSITIVE = re.compile(
+    r"criminal|conviction|offen[cs]e|sanction|prosecution|administrative proceeding|"
+    r"social assistance|social welfare|welfare benefit",
+    re.I,
+)
+BR_TRANSFER_MECHANISM = re.compile(
+    r"adequacy|\banpd\b|cl[aá]usulas|standard contractual|\bsccs?\b|global corporate|normas corporativas|"
+    r"\bseal|certif|code of conduct|consent",
     re.I,
 )
 # A fixed period, or a defined trigger event ("duration of employment", "until consent
@@ -321,15 +430,34 @@ def corpus(pa):
     return f"{text(pa.get('name'))} {text(pa.get('description'))} {text(pa.get('purpose'))} {subjects}".lower()
 
 
-def has_any(haystack, needles):
-    return any(n in haystack for n in needles)
+def third_country_named(value):
+    t = text(value)
+    return bool(THIRD_COUNTRY.search(t.lower()) or US_TERM.search(t))
 
 
-def is_transferring(value):
+def destination_named(value):
+    """A destination country, area or international organisation is named."""
+    return third_country_named(value) or bool(EEA_PLACE.search(text(value).lower()))
+
+
+def is_transferring(value, codes):
+    """True if the transfers text describes a transfer or disclosure abroad.
+
+    "None", "no", "n/a", "domestic" and "within …" mean no transfer. For a record under EU GDPR
+    only, text that names only EEA places ("EU only", "hosted in Ireland") is not a transfer
+    either, unless it says "outside the EU" or names a third country. Under UK, Swiss or
+    Brazilian rules an EEA destination is still abroad.
+    """
     v = text(value).lower()
     if not v:
         return False
-    return not re.match(r"^(none|no\b|n/a|not applicable|domestic|within)", v)
+    if re.match(r"^(none|no\b|n/a|not applicable|domestic|within)", v):
+        return False
+    if OUTSIDE_EEA.search(v) or third_country_named(value):
+        return True
+    if codes == ["EU_GDPR"] and EEA_PLACE.search(v):
+        return False
+    return True
 
 
 def days_since(iso):
@@ -341,7 +469,7 @@ def days_since(iso):
     return (datetime.now(timezone.utc) - d).days
 
 
-def evaluate_condition(pa, key, pdcs):
+def evaluate_condition(pa, key, pdcs, codes):
     corp = corpus(pa)
     rels = pa.get("relationships", [])
     if key == "specialCategory":
@@ -353,24 +481,25 @@ def evaluate_condition(pa, key, pdcs):
             and (
                 (r.get("inventoryId") and r["inventoryId"] in special_ids)
                 or any(n in r.get("name", "").lower() for n in special_names)
+                or SPECIAL_CATEGORY_TERMS.search(text(r.get("name")).lower())
             )
             for r in rels
         )
-        return via_rel or has_any(corp, SPECIAL_TEXT_KEYWORDS)
+        return via_rel or bool(SPECIAL_CATEGORY_TERMS.search(corp))
     if key == "internationalTransfer":
-        return is_transferring(pa.get("internationalTransfers"))
+        return is_transferring(pa.get("internationalTransfers"), codes)
     if key == "legitimateInterests":
         # A processor has no lawful basis of its own: the Art. 6(1)(f) balancing
         # test is the controller's (Art. 30(2) has no legal basis field).
         return not is_processor(pa) and pa.get("legalBasis") == "Legitimate interests"
     if key == "automatedDecisions":
-        return has_any(corp, AI_KEYWORDS)
+        return bool(AI_TERMS.search(corp))
     if key == "largeScale":
-        return has_any(corp, LARGE_SCALE_KEYWORDS)
+        return bool(LARGE_SCALE_TERMS.search(corp))
     if key == "systematicMonitoring":
-        return has_any(corp, MONITORING_KEYWORDS)
+        return bool(MONITORING_TERMS.search(corp))
     if key == "vulnerableSubjects":
-        return has_any(corp, VULNERABLE_KEYWORDS)
+        return bool(VULNERABLE_TERMS.search(corp))
     if key == "newActivity":
         if pa.get("status", "draft") == "draft":
             return True
@@ -424,18 +553,18 @@ def required_assessments(active, posture, processor=False):
 
 # ---- validation ----
 
-def validate(pa, active):
+def validate(pa, active, codes):
     warnings = []
 
     def warn(field, severity, issue):
         warnings.append({"field": field, "severity": severity, "issue": issue})
 
     transfers = pa.get("internationalTransfers")
-    if is_transferring(transfers):
+    if is_transferring(transfers, codes):
         if not TRANSFER_SAFEGUARD.search(text(transfers)):
             warn("internationalTransfers", "warning",
                  "A transfer is described but no safeguard is named (SCCs, adequacy decision, BCRs, DPF, Art. 49 derogation).")
-        if not TRANSFER_DESTINATION.search(text(transfers)):
+        if not destination_named(transfers):
             warn("internationalTransfers", "warning",
                  "Name the destination third country or international organisation (Art. 30(1)(e) / 30(2)(c)).")
 
@@ -561,6 +690,113 @@ def check_entity(pa, subsidiaries):
             "jurisdiction": entity.get("jurisdiction"), "path": " › ".join(chain)}, warnings
 
 
+def regimes_in(value):
+    """Regime codes whose places appear in the text, in REGIME_ORDER."""
+    t = text(value)
+    eu_text = re.sub(r"northern ireland", " ", t, flags=re.I)
+    return [code for code in REGIME_ORDER
+            if REGIME_PLACES[code].search(eu_text if code == "EU_GDPR" else t)]
+
+
+def infer_regimes(pa, entity):
+    """Applicable regimes: stated in `regimes`, else inferred from the owning entity's
+    jurisdiction, the record's jurisdiction and dataSubjectLocations, else assumed EU GDPR."""
+    warnings = []
+    stated = pa.get("regimes")
+    if isinstance(stated, list) and stated:
+        codes = []
+        for code in stated:
+            if code in REGIME_INFO:
+                if code not in codes:
+                    codes.append(code)
+            else:
+                warnings.append({"field": "regimes", "severity": "warning",
+                                 "issue": f'"{code}" is not a supported regime. Use one of: {", ".join(REGIME_ORDER)}.'})
+        if codes:
+            return [{"code": c, "source": "stated"} for c in REGIME_ORDER if c in codes], warnings
+
+    sources = [
+        (entity or {}).get("jurisdiction"),
+        pa.get("jurisdiction"),
+        " ".join(pa.get("dataSubjectLocations") or []),
+    ]
+    found = []
+    for source in sources:
+        for code in regimes_in(source):
+            if code not in found:
+                found.append(code)
+    if found:
+        return [{"code": c, "source": "inferred"} for c in REGIME_ORDER if c in found], warnings
+    warnings.append({"field": "regimes", "severity": "info",
+                     "issue": "No EU, UK, Swiss or Brazilian link found, so GDPR Art. 30 is used as the baseline. "
+                              "Ask where the data subjects are."})
+    return [{"code": "EU_GDPR", "source": "assumed"}], warnings
+
+
+def validate_regimes(pa, active, codes):
+    warnings = []
+
+    def warn(field, severity, issue):
+        warnings.append({"field": field, "severity": severity, "issue": issue})
+
+    transfers = text(pa.get("internationalTransfers"))
+    transferring = is_transferring(transfers, codes)
+
+    if "UK_GDPR" in codes and transferring and "EU_GDPR" in regimes_in(transfers):
+        warn("internationalTransfers", "info",
+             "[UK GDPR] From a UK entity, a transfer to the EU/EEA is a restricted transfer under UK law: "
+             "name the UK mechanism relied on.")
+
+    if "CH_FADP" in codes:
+        rel_names = " ".join(r.get("name", "") for r in pa.get("relationships", [])
+                             if r.get("type") == "personalData" and r.get("status") != "rejected")
+        if CH_EXTRA_SENSITIVE.search(f"{corpus(pa)} {rel_names}"):
+            warn("dataSubjectCategories", "warning",
+                 "[FADP] Data on administrative or criminal proceedings, sanctions or social assistance is sensitive "
+                 "personal data in Switzerland (Art. 5(c)): explicit consent may be needed (Art. 6(7)), and a large "
+                 "volume removes the small-company exemption (Ordinance Art. 24).")
+        if "automatedDecisions" in active:
+            warn("purpose", "info",
+                 "[FADP] If this is high-risk profiling (Art. 5(g)), a private controller needs explicit consent "
+                 "(Art. 6(7)(b)) and the small-company record exemption doesn't apply.")
+        if transferring and not (destination_named(transfers) and TRANSFER_SAFEGUARD.search(transfers)):
+            warn("internationalTransfers", "warning",
+                 "[FADP] Record the State and the Art. 16(2) guarantee, or the Art. 17 exception, for each disclosure "
+                 "abroad (Art. 12(2)(g)).")
+
+    if "BR_LGPD" in codes:
+        if not is_processor(pa):
+            basis = text(pa.get("lgpdLegalBasis"))
+            if not basis:
+                suggestion = GDPR_TO_LGPD.get(text(pa.get("legalBasis")))
+                hint = f' The GDPR basis suggests "{suggestion}", but confirm it.' if suggestion else ""
+                warn("lgpdLegalBasis", "warning", f"[LGPD] Record the Art. 7 legal basis.{hint}")
+            elif basis not in LGPD_BASES:
+                warn("lgpdLegalBasis", "critical",
+                     f'[LGPD] "{basis}" is not an Art. 7 basis. Use one of: {", ".join(LGPD_BASES)}.')
+            else:
+                if "specialCategory" in active and basis in LGPD_NOT_FOR_SENSITIVE:
+                    warn("lgpdLegalBasis", "critical",
+                         f'[LGPD] Sensitive personal data needs an Art. 11 basis; "{basis}" is not available for it.')
+                if basis == "Legitimate interests":
+                    warn("lgpdLegalBasis", "warning",
+                         "[LGPD] Art. 37 stresses records for legitimate-interest processing. Use only strictly "
+                         "necessary data, ensure transparency, and keep the balancing assessment: the ANPD may ask "
+                         "for an impact report (Art. 10).")
+        if transferring:
+            if not BR_TRANSFER_MECHANISM.search(transfers):
+                warn("internationalTransfers", "warning",
+                     "[LGPD] Name the Art. 33 transfer mechanism (adequacy, ANPD standard clauses, global corporate "
+                     "rules, specific consent, ...).")
+            elif re.search(r"\bsccs?\b|standard contractual", transfers, re.I) and not re.search(
+                    r"\banpd\b|cl[aá]usulas", transfers, re.I):
+                warn("internationalTransfers", "info",
+                     "[LGPD] For Brazil, contractual clauses must be the ANPD's standard clauses, used in full and "
+                     "unaltered (Res. CD/ANPD 19/2024), not only the EU SCCs.")
+
+    return warnings
+
+
 # ---- main ----
 
 def load(path, default):
@@ -639,8 +875,13 @@ def main():
     if not entity:
         gaps.append("Owning legal entity (subsidiary)")
 
-    active = [k for k in CONDITION_ORDER if evaluate_condition(pa, k, pdcs)]
+    # Regimes first: whether an EEA destination counts as a transfer depends on them.
+    regimes, regime_warnings = infer_regimes(pa, entity)
+    codes = [r["code"] for r in regimes]
+
+    active = [k for k in CONDITION_ORDER if evaluate_condition(pa, k, pdcs, codes)]
     active_set = set(active)
+    regime_warnings += validate_regimes(pa, active_set, codes)
 
     role = role_of(pa)
     report = {
@@ -648,6 +889,10 @@ def main():
         "roleLabel": ROLE_LABEL[role],
         "roleDetail": text(pa.get("roleDetail")) or None,
         "owningEntity": entity,
+        "regimes": [
+            {"code": r["code"], "source": r["source"], **REGIME_INFO[r["code"]], "notes": REGIME_NOTES[r["code"]]}
+            for r in regimes
+        ],
         "completeness": completeness(pa),
         "incomplete": completeness(pa) < 80,
         "gaps": gaps,
@@ -656,7 +901,7 @@ def main():
         "fields": fields,
         "relationships": rel_report,
         "unresolvedRelationships": [f'{r["type"]}: {r["name"]}' for r in rel_report if inventory and not r["resolved"]],
-        "validation": validate(pa, active_set) + entity_warnings,
+        "validation": validate(pa, active_set, codes) + entity_warnings + regime_warnings,
         "possibleDuplicate": find_duplicate(pa, existing) if existing else None,
         "posture": {
             "activeConditions": [CONDITION_LABEL[k] for k in active],
